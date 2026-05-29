@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinanceFlow</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-zinc-950 text-white min-h-screen">
+
+  <div class="max-w-7xl mx-auto p-6 space-y-8">
+
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <h1 class="text-4xl font-bold">FinanceFlow</h1>
+        <p class="text-zinc-400 mt-2">Seu sistema inteligente de controle financeiro</p>
+      </div>
+
+      <button onclick="openModal()"
+        class="bg-emerald-500 hover:bg-emerald-400 transition px-5 py-3 rounded-2xl font-semibold shadow-lg">
+        + Adicionar Gasto
+      </button>
+    </header>
+
+    <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+      <div class="bg-zinc-900 rounded-3xl p-6 border border-zinc-800">
+        <p class="text-zinc-400 text-sm">Saldo Atual</p>
+        <h2 id="saldo" class="text-3xl font-bold mt-3">R$ 0,00</h2>
+      </div>
+
+      <div class="bg-zinc-900 rounded-3xl p-6 border border-zinc-800">
+        <p class="text-zinc-400 text-sm">Gastos do Mês</p>
+        <h2 id="gastos" class="text-3xl font-bold mt-3">R$ 0,00</h2>
+      </div>
+
+      <div class="bg-zinc-900 rounded-3xl p-6 border border-zinc-800">
+        <p class="text-zinc-400 text-sm">Renda Mensal</p>
+        <h2 id="renda" class="text-3xl font-bold mt-3">R$ 0,00</h2>
+      </div>
+
+      <div class="bg-zinc-900 rounded-3xl p-6 border border-zinc-800">
+        <p class="text-zinc-400 text-sm">Economizado</p>
+        <h2 id="economia" class="text-3xl font-bold mt-3">R$ 0,00</h2>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+      <div class="xl:col-span-2 bg-zinc-900 rounded-3xl p-6 border border-zinc-800">
+        <div class="flex justify-between items-center mb-6">
+          <h2 class="text-2xl font-semibold">Distribuição de Gastos</h2>
+        </div>
+
+        <canvas id="expenseChart"></canvas>
+      </div>
+
+      <div class="bg-zinc-900 rounded-3xl p-6 border border-zinc-800">
+        <h2 class="text-2xl font-semibold mb-6">Insights Financeiros</h2>
+
+        <div id="insights" class="space-y-4">
+          <div class="bg-zinc-800 p-4 rounded-2xl text-sm">
+            Adicione gastos para receber insights automáticos.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bg-zinc-900 rounded-3xl p-6 border border-zinc-800">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-2xl font-semibold">Transações</h2>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full">
+          <thead>
+            <tr class="border-b border-zinc-800 text-zinc-400 text-left">
+              <th class="pb-4">Descrição</th>
+              <th class="pb-4">Categoria</th>
+              <th class="pb-4">Valor</th>
+              <th class="pb-4">Data</th>
+            </tr>
+          </thead>
+
+          <tbody id="transactionsTable">
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <div id="modal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-4">
+    <div class="bg-zinc-900 rounded-3xl p-6 w-full max-w-lg border border-zinc-800">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold">Adicionar Transação</h2>
+
+        <button onclick="closeModal()" class="text-zinc-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="space-y-4">
+        <input id="descricao" type="text" placeholder="Descrição"
+          class="w-full bg-zinc-800 rounded-2xl p-4 outline-none" />
+
+        <input id="valor" type="number" placeholder="Valor"
+          class="w-full bg-zinc-800 rounded-2xl p-4 outline-none" />
+
+        <select id="categoria" class="w-full bg-zinc-800 rounded-2xl p-4 outline-none">
+          <option>Alimentação</option>
+          <option>Transporte</option>
+          <option>Compras Online</option>
+          <option>Saúde</option>
+          <option>Lazer</option>
+          <option>Assinaturas</option>
+          <option>Outros</option>
+        </select>
+
+        <input id="data" type="date"
+          class="w-full bg-zinc-800 rounded-2xl p-4 outline-none" />
+
+        <select id="tipo" class="w-full bg-zinc-800 rounded-2xl p-4 outline-none">
+          <option value="gasto">Gasto</option>
+          <option value="renda">Renda</option>
+        </select>
+
+        <button onclick="addTransaction()"
+          class="w-full bg-emerald-500 hover:bg-emerald-400 transition rounded-2xl p-4 font-semibold">
+          Salvar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+
+    function openModal() {
+      document.getElementById('modal').classList.remove('hidden');
+      document.getElementById('modal').classList.add('flex');
+    }
+
+    function closeModal() {
+      document.getElementById('modal').classList.add('hidden');
+    }
+
+    function formatCurrency(value) {
+      return value.toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+      });
+    }
+
+    function addTransaction() {
+      const descricao = document.getElementById('descricao').value;
+      const valor = parseFloat(document.getElementById('valor').value);
+      const categoria = document.getElementById('categoria').value;
+      const data = document.getElementById('data').value;
+      const tipo = document.getElementById('tipo').value;
+
+      if (!descricao || !valor || !data) {
+        alert('Preencha todos os campos');
+        return;
+      }
+
+      transactions.push({ descricao, valor, categoria, data, tipo });
+
+      localStorage.setItem('transactions', JSON.stringify(transactions));
+
+      updateDashboard();
+      renderTransactions();
+      generateInsights();
+      updateChart();
+      closeModal();
+    }
+
+    function updateDashboard() {
+      const gastos = transactions
+        .filter(t => t.tipo === 'gasto')
+        .reduce((acc, t) => acc + t.valor, 0);
+
+      const renda = transactions
+        .filter(t => t.tipo === 'renda')
+        .reduce((acc, t) => acc + t.valor, 0);
+
+      const saldo = renda - gastos;
+
+      document.getElementById('gastos').innerText = formatCurrency(gastos);
+      document.getElementById('renda').innerText = formatCurrency(renda);
+      document.getElementById('saldo').innerText = formatCurrency(saldo);
+      document.getElementById('economia').innerText = formatCurrency(Math.max(saldo, 0));
+    }
+
+    function renderTransactions() {
+      const table = document.getElementById('transactionsTable');
+      table.innerHTML = '';
+
+      transactions.reverse().forEach(t => {
+        table.innerHTML += `
+          <tr class="border-b border-zinc-800">
+            <td class="py-4">${t.descricao}</td>
+            <td class="py-4">${t.categoria}</td>
+            <td class="py-4">${formatCurrency(t.valor)}</td>
+            <td class="py-4">${t.data}</td>
+          </tr>
+        `;
+      });
+    }
+
+    function generateInsights() {
+      const insights = document.getElementById('insights');
+
+      const gastos = transactions
+        .filter(t => t.tipo === 'gasto')
+        .reduce((acc, t) => acc + t.valor, 0);
+
+      insights.innerHTML = `
+        <div class="bg-zinc-800 p-4 rounded-2xl text-sm">
+          Seus gastos atuais somam ${formatCurrency(gastos)}.
+        </div>
+
+        <div class="bg-zinc-800 p-4 rounded-2xl text-sm">
+          Tente limitar compras impulsivas e delivery.
+        </div>
+
+        <div class="bg-zinc-800 p-4 rounded-2xl text-sm">
+          Economizar 15% ao mês pode gerar uma excelente reserva financeira.
+        </div>
+      `;
+    }
+
+    let chart;
+
+    function updateChart() {
+      const categorias = {};
+
+      transactions
+        .filter(t => t.tipo === 'gasto')
+        .forEach(t => {
+          categorias[t.categoria] = (categorias[t.categoria] || 0) + t.valor;
+        });
+
+      const ctx = document.getElementById('expenseChart');
+
+      if (chart) chart.destroy();
+
+      chart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(categorias),
+          datasets: [{
+            data: Object.values(categorias),
+          }]
+        },
+        options: {
+          plugins: {
+            legend: {
+              labels: {
+                color: 'white'
+              }
+            }
+          }
+        }
+      });
+    }
+
+    updateDashboard();
+    renderTransactions();
+    generateInsights();
+    updateChart();
+  </script>
+
+</body>
+</html>
